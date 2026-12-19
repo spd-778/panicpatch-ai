@@ -1,318 +1,97 @@
-🚨 PanicPatch
-
-AI-Powered Production Incident Investigation & Reliability Engineering
-
-Production broke. Let’s fix the why.
-
-PanicPatch is an AI-assisted incident investigation platform designed to help Site Reliability Engineers (SREs) and DevOps engineers investigate production incidents using application logs, metrics, observability tools, Large Language Models (LLMs), and Retrieval-Augmented Generation (RAG).
-
-Instead of simply alerting engineers that a service is failing, PanicPatch aims to help them understand what happened, identify evidence-backed root-cause hypotheses, retrieve relevant troubleshooting procedures, and determine what to investigate next.
-
-🚧 Project Status: Under active development. Features will be marked as implemented as they are built and tested.
-
-⸻
-
-🎯 The Problem
-
-Production incidents can require engineers to investigate multiple sources of information, including:
-
-* Application logs and error traces
-* Metrics and monitoring dashboards
-* Service health checks and dependency failures
-* Operational runbooks and troubleshooting documentation
-* Historical incident reports
-
-Manually correlating this information can increase investigation time and make troubleshooting more difficult.
-
-PanicPatch explores how AI can assist this process by combining observability data with relevant operational knowledge to generate structured, evidence-based investigation reports.
-
-💡 Our Solution
-
-PanicPatch will provide a controlled environment for simulating production incidents and investigating them through a combination of traditional observability and AI-assisted diagnostics.
-
-Planned Features
-
-* 🚨 Incident Simulation: Reproduce HTTP 500 errors, elevated latency, and dependency failures.
-* 📊 Observability: Collect application metrics and visualize service behavior.
-* 📝 Structured Logging: Capture timestamped events and diagnostic information.
-* 🤖 LLM-Powered Investigation: Analyze incident context and generate structured reports.
-* 🔎 RAG-Based Runbook Retrieval: Retrieve relevant troubleshooting documentation using semantic search.
-* 🧠 Evidence-Based Diagnosis: Separate observed facts from hypotheses and identify missing evidence.
-* 🛠️ Diagnostic Recommendations: Suggest investigation steps for engineer review.
-* 🧪 AI Evaluation: Test diagnostic quality against known incident scenarios.
-* ⚙️ CI/CD Automation: Run automated tests through GitHub Actions.
-* 🔐 Human-in-the-Loop Safety: Keep remediation decisions under engineer control.
-
-⸻
-
-🏗️ Architecture
+# 🚨 PanicPatch AI
 
-The following diagram represents the planned architecture.
+[![CI](https://github.com/spd-778/PanicPatch-/actions/workflows/ci.yml/badge.svg)](https://github.com/spd-778/PanicPatch-/actions/workflows/ci.yml)
 
-                   INCIDENT SIMULATION
-                           |
-                           v
-                   FASTAPI APPLICATION
-                           |
-              +------------+------------+
-              |            |            |
-              v            v            v
-           Metrics       Logs      Health Checks
-              |            |            |
-              v            +------------+
-          PROMETHEUS
-              |
-              v
-           GRAFANA
-              |
-              v
-       INCIDENT INVESTIGATION
-              |
-              v
-        INCIDENT CONTEXT
-       Logs + Metrics + Errors
-              |
-              v
-         RAG RETRIEVAL <--------- RUNBOOK DOCUMENTATION
-              |                         |
-              |                    Embeddings
-              |                         |
-              |                    Vector Store
-              v
-          LLM ANALYSIS
-              |
-              v
-      STRUCTURED INCIDENT REPORT
-              |
-              v
-       ENGINEER REVIEWS ACTIONS
+**AI-Powered Production Incident Investigation & Reliability Engineering**
 
-The system will be implemented incrementally. The diagram describes the intended design, not a claim that all components are already operational.
+**Production broke. Let's fix the why.**
 
-⸻
+PanicPatch AI helps SRE/DevOps engineers investigate production incidents. It simulates known incident types, predicts the most likely root cause and severity with machine learning, retrieves the relevant runbook with RAG, and writes an evidence-based investigation report that separates **observed facts**, **hypotheses**, **missing evidence**, and **recommended next checks**. A human engineer always decides and acts. There is no autonomous remediation.
 
-🛠️ Technology Stack
+> **Honest status:** working local portfolio platform, under active development. Features below are marked implemented only where built and tested. **All incident data is synthetic**, generated in code from documented distributions. No real production logs are used, and the metrics do not estimate real-world diagnosis accuracy. Cost so far: **$0**. No paid APIs, no cloud, no external calls at runtime.
 
-Category	Technologies
-Programming Language	Python
-API Framework	FastAPI
-Testing	Pytest
-Containerization	Docker, Docker Compose
-CI/CD	GitHub Actions
-Monitoring	Prometheus
-Visualization	Grafana
-AI Integration	LLM API
-AI Architecture	Retrieval-Augmented Generation (RAG)
-Embeddings	Embedding models
-Vector Search	Chroma or FAISS
-Version Control	Git, GitHub
-Infrastructure as Code	Terraform
-Cloud Platform	AWS
-Potential Extension	Kubernetes
+## What is implemented and tested
 
-Technologies will be introduced according to project priorities and validated through working implementations.
+- **Incident simulator + synthetic dataset**: 8 classes (healthy, DB connection pool exhaustion, bad deploy, dependency timeout, memory leak/OOM, traffic spike, disk full, config error), 22 metric/log-signature features, ambiguous and cross-contaminated incidents so classes genuinely overlap, ~1% missing cells, stratified leakage-safe split, and a drifted slice with shifted baselines.
+- **Machine learning**: Logistic Regression, Random Forest, Gradient Boosting, SVM (RBF), soft-voting ensemble for root-cause classification; gradient-boosting severity prediction (0–3); Isolation Forest anomaly detection trained on healthy data.
+- **Deep learning**: MLP neural network (scikit-learn) on the same features, compared honestly. It did not beat gradient boosting on the normal test set, but it was the most robust model on the drifted slice. Both facts are reported.
+- **RAG runbook assistant**: original runbooks for every root-cause class plus incident process, chunked and retrieved with TF-IDF lexical retrieval (labelled honestly; not semantic embeddings). Reports are extractive/template synthesis grounded in cited runbook chunks, work offline with no API key, and refuse when evidence is insufficient. Optional local Ollama hook is disabled by default and untested.
+- **Serving + observability**: FastAPI endpoints (`/health`, `/simulate/{scenario}`, `/diagnose`, `/ask`, `/metrics`), Prometheus text metrics with latency histogram, structured JSON logging, Docker + docker-compose with Prometheus/Grafana config (compose not runtime-tested in the build environment; Docker was unavailable there).
+- **Evaluation harness**: known-ground-truth scenarios measuring diagnosis top-1/top-3, RAG retrieval hit rate, and report grounding checks; degraded mode when RAG is unavailable.
+- **CI**: GitHub Actions on the free standard Ubuntu runner for public repos: compile check, train, pytest. No deployment, no secrets, no paid services.
 
-⸻
+## Actual results (synthetic data, seed 42)
 
-🧠 How AI Investigation Will Work
+9,700 rows (train 5,820 / validation 1,940 / test 1,940) + 3,100 drifted rows. Full tables in [EXPERIMENT_RESULTS.md](EXPERIMENT_RESULTS.md).
 
-PanicPatch will combine incident evidence with relevant operational knowledge to support troubleshooting.
+| Model | Validation macro-F1 | Test accuracy | Test macro-F1 | Drifted macro-F1 |
+|---|---:|---:|---:|---:|
+| Logistic Regression | 0.9762 | 0.9794 | 0.9792 | 0.8259 |
+| Random Forest | 0.9927 | 0.9871 | 0.9863 | 0.8198 |
+| Gradient Boosting | 0.9922 | 0.9907 | 0.9900 | 0.7504 |
+| SVM (RBF) | 0.9841 | 0.9835 | 0.9829 | 0.8620 |
+| MLP neural network (DL) | 0.9845 | 0.9851 | 0.9837 | **0.8974** |
+| Voting ensemble | 0.9926 | 0.9897 | 0.9890 | 0.8485 |
 
-Example: Database Connection Failures
+- Severity model: test accuracy 0.7603, within-one-level rate 0.9995.
+- Anomaly detector: flags 89.81% of test incidents and 3.75% of healthy rows; under drift it flags 53.69% of healthy rows, which shows exactly why drift monitoring matters.
+- Scenario harness (24 known scenarios): top-1 1.00, top-3 1.00, RAG retrieval hit rate 1.00, grounding checks 1.00. Small synthetic suite, so treat as a smoke test, not proof.
+- Repeated-seed variance: gradient boosting and random forest overlap within noise; no single clear winner is claimed.
 
-Suppose the simulated application starts returning HTTP 500 errors.
+## Architecture
 
-The collected logs contain:
+```mermaid
+flowchart LR
+    A[Incident simulator<br/>synthetic metrics + log signatures] --> B[FastAPI service]
+    B --> C[ML root-cause ensemble<br/>+ severity + anomaly]
+    B --> D[RAG runbook retrieval<br/>TF-IDF over runbooks]
+    C --> E[Investigation report<br/>facts / hypotheses / missing evidence / next checks]
+    D --> E
+    E --> F[Human engineer decides]
+    B --> G[Prometheus /metrics<br/>structured JSON logs]
+    G --> H[Grafana]
+```
 
-10:15:01 INFO  Request received: /api/payments
-10:15:02 INFO  Connecting to payment database
-10:15:07 ERROR Database connection timeout
-10:15:07 ERROR Payment request failed: HTTP 500
+## Quickstart (free, local)
 
-The investigation workflow will:
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+PYTHONPATH=src .venv/bin/python -m panicpatch.train      # data + train + evaluate + results
+PYTHONPATH=src .venv/bin/python -m pytest -q             # tests
+PYTHONPATH=src .venv/bin/python -m panicpatch.cli diagnose db_connection_pool_exhaustion
+PYTHONPATH=src .venv/bin/uvicorn panicpatch.serve:app --port 8000
+```
 
-1. Collect relevant application logs and available metrics.
-2. Identify the incident symptoms.
-3. Retrieve relevant database troubleshooting runbooks through RAG.
-4. Supply the incident evidence and retrieved documentation to an LLM.
-5. Generate a structured investigation report.
-6. Recommend diagnostic steps and reference relevant documentation.
-7. Evaluate the report against the known simulated failure.
+Then open `http://localhost:8000/docs`, or:
 
-A report could identify database connectivity as a possible cause while recommending checks for database availability, connection limits, and connection-pool utilization.
+```bash
+curl -X POST localhost:8000/diagnose -H 'content-type: application/json' \
+  -d '{"scenario": "memory_leak_oom", "seed": 7}'
+curl localhost:8000/metrics
+```
 
-The AI must not present an unverified hypothesis as a confirmed root cause. Conclusions should be supported by evidence, and uncertainty should be communicated explicitly.
+Docker (optional, untested in build environment): `docker compose up --build` starts the app on 8000, Prometheus on 9090, Grafana on 3000.
 
-⸻
+## Repository layout
 
-🔎 Understanding RAG in PanicPatch
+- `src/panicpatch/data.py` synthetic incidents + simulator
+- `src/panicpatch/models.py` ML, ensemble, MLP, anomaly models
+- `src/panicpatch/rag.py` runbook retrieval + grounded report
+- `src/panicpatch/train.py` one-command train/evaluate/results
+- `src/panicpatch/serve.py` FastAPI + metrics + logging
+- `runbooks/` original runbooks per root cause
+- `tests/` pytest suite
+- `LEARNING_GUIDE.md`, `INTERVIEW_PREP.md`, `MODEL_CARD.md`, `PROGRESS.md`
 
-Retrieval-Augmented Generation allows the investigation engine to consult relevant documentation before generating an answer.
+## Limitations
 
-Our planned RAG workflow is:
+Synthetic distributions are invented, so high scores mainly prove the pipeline works end to end. Real incidents have messier logs, unknown root causes outside these 8 classes, and changing baselines; the drifted-slice drop shows that risk. TF-IDF retrieval matches words, not meaning. The report is template synthesis, not an LLM. Nothing here should be connected to production or allowed to remediate automatically.
 
-1. Create operational runbooks covering common incident scenarios.
-2. Split the documents into searchable chunks.
-3. Generate embeddings for the document chunks.
-4. Store the embeddings in a vector store.
-5. Retrieve relevant passages when an incident occurs.
-6. Provide the retrieved passages and incident evidence to the LLM.
-7. Generate a response grounded in the retrieved information.
-8. Evaluate retrieval relevance and answer quality.
+## Roadmap
 
-Potential runbook topics include:
+Real log/metric ingestion (OpenTelemetry), embedding retrieval with a small local model, calibration and abstention when confidence is low, historical incident search, Grafana dashboard provisioning, Terraform/AWS deployment design (only with explicit cost approval), and evaluation on public incident datasets.
 
-* HTTP 500 errors
-* Database connection timeouts
-* High API latency
-* Container failures
-* Service health-check failures
-* Elevated error rates
+## License
 
-The initial implementation will use synthetic logs and self-created documentation in a controlled development environment.
-
-⸻
-
-📈 Reliability and AI Evaluation
-
-PanicPatch will aim to evaluate both system reliability and AI investigation quality.
-
-Evaluation Area	Planned Measurement
-Incident Detection	Whether expected failures are detected
-Application Reliability	Error rates and response latency
-Monitoring	Availability of relevant metrics and alerts
-RAG Retrieval	Relevance of retrieved runbook passages
-Diagnostic Quality	Agreement with known incident causes
-Evidence Grounding	Whether conclusions are supported by available evidence
-Recommendation Quality	Relevance and safety of suggested next steps
-Failure Handling	Behavior when the LLM or a dependency is unavailable
-
-Evaluation results will be recorded as the project develops. No performance improvements or accuracy claims will be made without measurements.
-
-⸻
-
-🔐 Security and Safety
-
-PanicPatch is intended as an AI-assisted investigation tool, not an autonomous production remediation system.
-
-The design will prioritize:
-
-* Read-only incident analysis
-* Human review of recommendations
-* Controlled failure simulation
-* Secure API-key management through environment variables
-* Protection against exposing secrets in logs or prompts
-* Input validation and API error handling
-* Clear separation between evidence and AI-generated hypotheses
-* Testing for unsupported conclusions and unsafe recommendations
-
-Automated remediation is outside the initial scope.
-
-⸻
-
-🗺️ Development Roadmap
-
-Phase 1 — Application Foundation
-
-* Set up the Python project and Git workflow
-* Implement the FastAPI application
-* Add health-check endpoints
-* Implement structured logging
-* Create controlled incident scenarios
-* Add automated tests
-
-Phase 2 — Containers and CI/CD
-
-* Build a Docker image
-* Configure Docker Compose
-* Add GitHub Actions workflows
-* Automate test execution
-* Improve configuration and secret management
-
-Phase 3 — Observability
-
-* Expose Prometheus metrics
-* Configure Prometheus scraping
-* Build Grafana dashboards
-* Create alert rules
-* Validate monitoring against simulated failures
-
-Phase 4 — LLM Integration
-
-* Integrate an LLM API
-* Design incident investigation prompts
-* Implement structured incident reports
-* Add error handling and cost controls
-* Distinguish facts from hypotheses
-
-Phase 5 — RAG Implementation
-
-* Create operational runbooks
-* Generate embeddings
-* Implement vector search
-* Retrieve relevant documentation
-* Ground LLM responses in retrieved context
-* Evaluate retrieval quality
-
-Phase 6 — End-to-End SRE + AI
-
-* Integrate monitoring data and incident logs
-* Implement reusable investigation workflows
-* Evaluate diagnoses against known incidents
-* Add AI guardrails
-* Test component failures and degraded operation
-
-Phase 7 — Cloud and Infrastructure
-
-* Explore Terraform-based infrastructure
-* Deploy to AWS if the core system is stable
-* Document deployment and security decisions
-* Evaluate Kubernetes as an extension
-
-Phase 8 — Portfolio and Documentation
-
-* Document the final architecture
-* Add verified screenshots and demonstrations
-* Publish setup and usage instructions
-* Document evaluation results and limitations
-* Prepare technical interview explanations
-
-⸻
-
-🚀 Getting Started
-
-Setup instructions will be added once the initial application is implemented and tested.
-
-Planned Prerequisites
-
-* Python 3.11 or a compatible supported version
-* Git
-* Docker Desktop
-* An LLM API key for the AI integration phase
-
-An LLM API key will not be required for the initial application and monitoring milestones.
-
-⸻
-
-🎓 Project Objectives
-
-PanicPatch is a hands-on engineering project exploring the intersection of:
-
-* Site Reliability Engineering
-* DevOps and CI/CD
-* Observability and incident management
-* Large Language Models
-* Retrieval-Augmented Generation
-* AI evaluation and operational safety
-
-The objective is to build a working platform that demonstrates how AI can assist engineers in investigating production-style incidents while preserving evidence-based reasoning and human oversight.
-
-⸻
-
-👩‍💻 Author
-
-A personal engineering project focused on SRE, DevOps, observability, and AI-assisted operations.
-
-⸻
-
-⭐ Follow the project as it evolves from a basic incident simulator into an AI-assisted reliability engineering platform.
+MIT, Sai Prathyusha Danthuluri.
