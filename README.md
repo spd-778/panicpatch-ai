@@ -1,6 +1,6 @@
 # 🚨 PanicPatch AI
 
-[![CI](https://github.com/spd-778/PanicPatch-/actions/workflows/ci.yml/badge.svg)](https://github.com/spd-778/PanicPatch-/actions/workflows/ci.yml)
+[![CI](https://github.com/spd-778/panicpatch-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/spd-778/panicpatch-ai/actions/workflows/ci.yml)
 
 **AI-Powered Production Incident Investigation & Reliability Engineering**
 
